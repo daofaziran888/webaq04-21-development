@@ -37,6 +37,28 @@
       <button class="btn ghost" data-testid="reset" type="button" @click="resetFilters">重置条件</button>
     </form>
 
+    <!-- 仪器台账：粘性批量条是 .page（滚动根）的直接子级，整页任意滚动位置都吸顶可达；
+         其文档顶端位置在 57 条数据下仍小于 900px，已选数量与提交按钮始终可见。 -->
+    <div v-if="meta.key === 'device'" class="recheck-batch-bar" data-testid="recheck-batch-bar">
+      <strong data-testid="selected-count">已选 {{ selectedCount }} 台待校仪器</strong>
+      <span class="batch-tip">多选补校材料后一次批量复核，逐台保存核查结论，无需逐台提交</span>
+      <button
+        class="btn primary"
+        type="button"
+        data-testid="open-batch-recheck"
+        :disabled="selectedCount === 0"
+        @click="openBatchRecheck"
+      >
+        批量补校复核
+      </button>
+    </div>
+
+    <CalibrationRecheckPanel
+      v-if="meta.key === 'device'"
+      ref="recheckPanelRef"
+      v-model="selectedDeviceIds"
+    />
+
     <div class="table-scroll"><table class="data-table">
       <thead>
         <tr>
@@ -69,6 +91,8 @@
         </tr>
       </tbody>
     </table></div>
+
+    <OtReviewPanel v-if="meta.key === 'ot'" />
 
     <div v-if="showCreate" class="modal-backdrop" data-testid="create-modal">
       <form class="modal" @submit.prevent="submitCreate">
@@ -104,6 +128,8 @@ import {
   runAction as applyAction,
 } from '@/api/local-service'
 import type { EntryRow } from '@/data/types'
+import CalibrationRecheckPanel from '@/views/CalibrationRecheckPanel.vue'
+import OtReviewPanel from '@/views/OtReviewPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -113,6 +139,14 @@ const errorMessage = ref('')
 const filters = ref<Record<string, string>>({})
 const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
+
+// 仪器台账批量补校复核：粘性条在本视图（滚动根 .page）顶层，选择状态由父级持有、面板双向同步。
+const selectedDeviceIds = ref<number[]>([])
+const selectedCount = computed(() => selectedDeviceIds.value.length)
+const recheckPanelRef = ref<InstanceType<typeof CalibrationRecheckPanel> | null>(null)
+function openBatchRecheck() {
+  recheckPanelRef.value?.openBatchModal()
+}
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
 const stats = computed(() => [
@@ -192,3 +226,28 @@ async function reload() {
 
 onMounted(reload)
 </script>
+
+<style scoped>
+/* 粘性批量条是滚动根 .page 的直接子级，整页任意滚动位置都吸顶在视口顶部；
+   其文档顶端位置在 57 条台账数据下仍小于 900px，已选数量与提交按钮始终可达。 */
+.recheck-batch-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #e6ede7;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 4px 0 12px;
+}
+.batch-tip {
+  flex: 1;
+  min-width: 180px;
+  color: var(--muted);
+  font-size: 12px;
+}
+</style>
